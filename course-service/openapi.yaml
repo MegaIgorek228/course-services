@@ -1,0 +1,451 @@
+openapi: 3.0.3
+info:
+  version: 1.0.0
+  title: Course service
+  description: Course service API
+  contact:
+    name: Тех. поддержка
+    email: support@yandex.ru
+servers:
+  - url: http://127.0.0.1:8000
+    description: Development
+tags:
+  - name: Courses
+    description: Управление курсами
+  - name: Assignments
+    description: Управление заданиями
+  - name: Submissions
+    description: Работы студентов
+  - name: Reviews
+    description: Проверка работ
+
+paths:
+  # ================= COURSES =================
+  /api/v1/courses:
+    get:
+      tags: [Courses]
+      summary: Получить список курсов
+      parameters:
+        - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Список курсов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoursesList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      security: [{ bearerAuth: [] }]
+      tags: [Courses]
+      summary: Создать новый курс
+      description: Доступно только администратору
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourseCreate"
+      responses:
+        "201":
+          description: Курс создан
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/courses/{id}:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    get:
+      tags: [Courses]
+      summary: Получить курс по ID
+      responses:
+        "200":
+          description: Информация о курсе
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      security: [{ bearerAuth: [] }]
+      tags: [Courses]
+      summary: Обновить курс
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourseUpdate"
+      responses:
+        "200":
+          description: Курс обновлен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+    delete:
+      security: [{ bearerAuth: [] }]
+      tags: [Courses]
+      summary: Удалить курс
+      description: Доступно администратору и профессору
+      responses:
+        "204":
+          description: Курс удален
+
+  # ================= ASSIGNMENTS =================
+  /api/v1/assignments:
+    get:
+      tags: [Assignments]
+      summary: Получить список заданий
+      parameters:
+        - $ref: "#/components/parameters/Offset"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Список заданий
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentsList"
+    post:
+      security: [{ bearerAuth: [] }]
+      tags: [Assignments]
+      summary: Создать задание
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentCreate"
+      responses:
+        "201":
+          description: Задание создано
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+
+  /api/v1/assignments/{id}:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    get:
+      tags: [Assignments]
+      summary: Получить задание по ID
+      responses:
+        "200":
+          description: Информация о задании
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+    patch:
+      security: [{ bearerAuth: [] }]
+      tags: [Assignments]
+      summary: Обновить задание
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentUpdate"
+      responses:
+        "200":
+          description: Задание обновлено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+    delete:
+      security: [{ bearerAuth: [] }]
+      tags: [Assignments]
+      summary: Удалить задание
+      responses:
+        "204":
+          description: Задание удалено
+
+  # ================= SUBMISSIONS =================
+  /api/v1/submissions:
+    post:
+      security: [{ bearerAuth: [] }]
+      tags: [Submissions]
+      summary: Отправить работу на проверку
+      description: Доступно студенту. Лимит попыток контролируется на бэкенде.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmissionCreate"
+      responses:
+        "201":
+          description: Работа отправлена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Submission"
+
+  /api/v1/submissions/{id}:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    get:
+      tags: [Submissions]
+      summary: Получить информацию о сдаче
+      responses:
+        "200":
+          description: Данные сдачи
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Submission"
+
+  /api/v1/submissions/{id}/artifacts:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    get:
+      security: [{ bearerAuth: [] }]
+      tags: [Submissions]
+      summary: Получить артефакты сдачи
+      description: Доступно профессору
+      responses:
+        "200":
+          description: Список артефактов (ссылки)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                  format: uri
+
+  # ================= REVIEWS =================
+  /api/v1/submissions/{id}/review:
+    parameters:
+      - $ref: "#/components/parameters/PathId"
+    post:
+      security: [{ bearerAuth: [] }]
+      tags: [Reviews]
+      summary: Оставить отзыв (создать проверку)
+      description: Доступно профессору
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewCreate"
+      responses:
+        "201":
+          description: Отзыв создан
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+    get:
+      security: [{ bearerAuth: [] }]
+      tags: [Reviews]
+      summary: Получить отзыв о работе
+      description: Доступно студенту и профессору
+      responses:
+        "200":
+          description: Данные отзыва
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+    patch:
+      security: [{ bearerAuth: [] }]
+      tags: [Reviews]
+      summary: Обновить отзыв
+      description: Доступно профессору (например, для изменения оценки после апелляции)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewUpdate"
+      responses:
+        "200":
+          description: Отзыв обновлен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Offset:
+      name: offset
+      in: query
+      description: Смещение от начала
+      schema: { type: integer, minimum: 0, default: 0 }
+    Limit:
+      name: limit
+      in: query
+      description: Количество элементов
+      schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Ключ идемпотентности
+      schema: { type: string, format: uuid }
+    PathId:
+      name: id
+      in: path
+      required: true
+      description: Уникальный идентификатор (UUID)
+      schema: { type: string, format: uuid }
+
+  schemas:
+    CourseCreate:
+      type: object
+      required: [title, teacher_id]
+      properties:
+        title: { type: string, minLength: 15, maxLength: 255 }
+        description: { type: string, minLength: 32, maxLength: 1024 }
+        teacher_id: { type: string, format: uuid }
+    CourseUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 15, maxLength: 255 }
+        description: { type: string, minLength: 32, maxLength: 1024 }
+        status: { type: string, enum: [DRAFT, ACTIVE, CLOSED] }
+    Course:
+      allOf:
+        - $ref: "#/components/schemas/CourseCreate"
+        - type: object
+          required: [id, status, created_at, updated_at]
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [DRAFT, ACTIVE, CLOSED] }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+
+    AssignmentCreate:
+      type: object
+      required: [title, course_id, attempts_limit, date_start, date_end]
+      properties:
+        title: { type: string }
+        description: { type: string }
+        course_id: { type: string, format: uuid }
+        attempts_limit: { type: integer, minimum: 3, maximum: 10 }
+        date_start: { type: string, format: date }
+        date_end: { type: string, format: date }
+        materials_url: { type: string, format: uri }
+    AssignmentUpdate:
+      type: object
+      properties:
+        title: { type: string }
+        description: { type: string }
+        attempts_limit: { type: integer, minimum: 3, maximum: 10 }
+        date_start: { type: string, format: date }
+        date_end: { type: string, format: date }
+        materials_url: { type: string, format: uri }
+    Assignment:
+      allOf:
+        - $ref: "#/components/schemas/AssignmentCreate"
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+
+    SubmissionCreate:
+      type: object
+      required: [assignment_id, repository_url]
+      properties:
+        assignment_id: { type: string, format: uuid }
+        repository_url: { type: string, format: uri }
+    Submission:
+      allOf:
+        - $ref: "#/components/schemas/SubmissionCreate"
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            submitted_at: { type: string, format: date-time }
+            status: { type: string, enum: [SUBMITTED, PROCESSING, COMPLETED, FAILED] }
+            artifacts_url: { type: string, format: uri }
+            review_id: { type: string, format: uuid }
+
+    ReviewCreate:
+      type: object
+      required: [type, mark, status]
+      properties:
+        type: { type: string, enum: [AUTO, MANUAL] }
+        feedback: { type: string }
+        mark: { type: number, format: float, minimum: 0, maximum: 10 }
+        status: { type: string, enum: [PASSED, FAILED] }
+    ReviewUpdate:
+      type: object
+      properties:
+        feedback: { type: string }
+        mark: { type: number, format: float, minimum: 0, maximum: 10 }
+        status: { type: string, enum: [PASSED, FAILED] }
+    Review:
+      allOf:
+        - $ref: "#/components/schemas/ReviewCreate"
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            created_at: { type: string, format: date-time }
+
+    CoursesList:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Course" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+    AssignmentsList:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Assignment" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+    Pagination:
+      type: object
+      properties:
+        offset: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+
+    Error:
+      type: object
+      required: [code, message, status, path, request_id]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        status: { type: integer }
+        path: { type: string }
+        request_id: { type: string, format: uuid }
+
+  responses:
+    Unauthorized:
+      description: Ошибка авторизации
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
