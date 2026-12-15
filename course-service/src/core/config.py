@@ -20,6 +20,10 @@ class AppSettings(BaseSettings):
 class Settings(BaseSettings):
     """Main settings class."""
 
+    jwt_secret: str = ""
+    artifact_probe_origin: str = ""
+    artifact_probe_timeout: float = Field(default=1.0, gt=0)
+    artifact_probe_parallel: int = Field(default=4, ge=1)
     app: AppSettings = Field(default_factory=AppSettings)
 
     model_config = SettingsConfigDict(

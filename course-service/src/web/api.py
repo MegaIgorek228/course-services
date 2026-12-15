@@ -1,0 +1,118 @@
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from pydantic import HttpUrl
+
+from src.core import contracts as dto
+from src.web.mock_data import MockCourses as Courses
+from src.web.mock_data import view
+from src.web.security import require
+
+api = APIRouter(prefix="/api/v1")
+Key = Annotated[UUID, Header(alias="Idempotency-Key")]
+Offset = Annotated[int, Query(ge=0)]
+Limit = Annotated[int, Query(ge=1, le=100)]
+Admin = Annotated[str, Depends(require("admin"))]
+Teacher = Annotated[str, Depends(require("professor"))]
+Staff = Annotated[str, Depends(require("admin", "professor"))]
+Student = Annotated[str, Depends(require("student"))]
+Reader = Annotated[str, Depends(require("student", "professor"))]
+
+
+async def cases(request: Request):
+    return request.app.state.mock_courses
+
+
+Service = Annotated[Courses, Depends(cases, scope="function")]
+
+
+@api.get("/courses", response_model=dto.CoursesList)
+async def courses(s: Service, offset: Offset = 0, limit: Limit = 10):
+    return await s.page("course", offset, limit)
+
+
+@api.post("/courses", status_code=201, response_model=dto.Course)
+async def course_create(body: dto.CourseCreate, key: Key, actor: Admin, s: Service):
+    return await s.create("course", body, actor, key)
+
+
+@api.get("/courses/{id}", response_model=dto.Course)
+async def course_get(id: UUID, s: Service):
+    return view("course", await s.require("course", id))
+
+
+@api.patch("/courses/{id}", response_model=dto.Course)
+async def course_patch(id: UUID, body: dto.CourseUpdate, actor: Staff, s: Service):
+    return await s.update("course", id, body)
+
+
+@api.delete("/courses/{id}", status_code=204)
+async def course_delete(id: UUID, actor: Staff, s: Service):
+    await s.delete("course", id)
+    return Response(status_code=204)
+
+
+@api.get("/assignments", response_model=dto.AssignmentsList)
+async def assignments(s: Service, offset: Offset = 0, limit: Limit = 10):
+    return await s.page("assignment", offset, limit)
+
+
+@api.post("/assignments", status_code=201, response_model=dto.Assignment)
+async def assignment_create(
+    body: dto.AssignmentCreate, key: Key, actor: Staff, s: Service
+):
+    return await s.create("assignment", body, actor, key)
+
+
+@api.get("/assignments/{id}", response_model=dto.Assignment)
+async def assignment_get(id: UUID, s: Service):
+    return view("assignment", await s.require("assignment", id))
+
+
+@api.patch("/assignments/{id}", response_model=dto.Assignment)
+async def assignment_patch(
+    id: UUID, body: dto.AssignmentUpdate, actor: Staff, s: Service
+):
+    return await s.update("assignment", id, body)
+
+
+@api.delete("/assignments/{id}", status_code=204)
+async def assignment_delete(id: UUID, actor: Staff, s: Service):
+    await s.delete("assignment", id)
+    return Response(status_code=204)
+
+
+@api.post("/submissions", status_code=201, response_model=dto.Submission)
+async def submission_create(
+    body: dto.SubmissionCreate, key: Key, actor: Student, s: Service
+):
+    return await s.create("submission", body, actor, key)
+
+
+@api.get("/submissions/{id}", response_model=dto.Submission)
+async def submission_get(id: UUID, s: Service):
+    return view("submission", await s.require("submission", id))
+
+
+@api.get("/submissions/{id}/artifacts", response_model=list[HttpUrl])
+async def artifacts(id: UUID, request: Request, actor: Teacher, s: Service):
+    row = await s.require("submission", id)
+    if await request.app.state.artifact_probe.verify(id) and row.artifacts_url:
+        return [row.artifacts_url]
+    return []
+
+
+@api.post("/submissions/{id}/review", status_code=201, response_model=dto.Review)
+async def review_create(id: UUID, body: dto.ReviewCreate, actor: Teacher, s: Service):
+    return await s.create("review", body, actor, parent=id)
+
+
+@api.get("/submissions/{id}/review", response_model=dto.Review)
+async def review_get(id: UUID, actor: Reader, s: Service):
+    return view("review", await s.require("review", id))
+
+
+@api.patch("/submissions/{id}/review", response_model=dto.Review)
+async def review_patch(id: UUID, body: dto.ReviewUpdate, actor: Teacher, s: Service):
+    return await s.update("review", id, body)
