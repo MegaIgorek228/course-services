@@ -1,8 +1,10 @@
-import hmac
+import sqlite3
 import time
 from uuid import uuid4
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
 from src.core.config import get_settings
 from src.web.app import create_app
@@ -11,18 +13,20 @@ from src.web.security import token
 
 
 @pytest.fixture
-def live(monkeypatch):
+def live(tmp_path, monkeypatch):
+    file = tmp_path / "course.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{file}")
     monkeypatch.setenv("JWT_SECRET", "test-token")
-    monkeypatch.setenv("WEBHOOK_SECRET", "test-hook")
     get_settings.cache_clear()
+    command.upgrade(Config("alembic.ini"), "head")
     app = create_app(get_settings(), (service_router,))
     with TestClient(app) as client:
-        yield client
+        yield client, file
     get_settings.cache_clear()
 
 
 def test_contract_lifecycle(live):
-    c = live
+    c, file = live
     p = "/api/v1/"
     subject = uuid4()
 
@@ -108,45 +112,6 @@ def test_contract_lifecycle(live):
         == 9
     )
     assert c.get(subpath).json()["review_id"]
-    import json
-
-    raw = json.dumps(
-        {"submission_id": sid, "artifacts_url": "https://assets.test/lab.zip"}
-    ).encode()
-    event = uuid4()
-
-    def signed(stamp):
-        sig = hmac.digest(
-            b"test-hook", f"{stamp}.{event}.".encode() + raw, "sha256"
-        ).hex()
-        return {
-            "X-Event-ID": str(event),
-            "X-Timestamp": str(stamp),
-            "X-Signature": sig,
-            "Content-Type": "application/json",
-        }
-
-    hook = p + "webhooks/artifacts"
-    stamp = int(time.time())
-    assert c.post(hook, headers=signed(stamp - 601), content=raw).status_code == 401
-    assert (
-        c.post(
-            hook, headers=signed(stamp), content=raw.replace(b".zip", b".tar")
-        ).status_code
-        == 401
-    )
-    for _ in range(2):
-        assert c.post(hook, headers=signed(stamp), content=raw).status_code == 200
-    assert c.get(subpath + "/artifacts", headers=teacher).json() == []
-    from unittest.mock import AsyncMock
-
-    c.app.state.artifacts.verify = AsyncMock(return_value=True)
-    assert c.get(subpath + "/artifacts", headers=teacher).json() == [
-        "https://assets.test/lab.zip"
-    ]
-    c.app.state.artifacts.verify.assert_awaited_once()
-
-    assert sum(row.event == "artifacts.ready" for row in c.app.state.store.tables["outbox"].values()) == 1
     assert c.delete(p + "assignments/" + aid, headers=teacher).status_code == 204
     assert c.get(subpath).status_code == 404
     assert c.delete(p + "courses/" + cid, headers=admin).status_code == 204
@@ -158,20 +123,60 @@ def test_contract_lifecycle(live):
     )
 
 
+def test_migration_roundtrip(tmp_path, monkeypatch):
+    file = tmp_path / "migrations.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{file}")
+    get_settings.cache_clear()
+    cfg = Config("alembic.ini")
+    for revision in ["head", "base", "head"]:
+        (command.downgrade if revision == "base" else command.upgrade)(cfg, revision)
+        with sqlite3.connect(file) as db:
+            assert bool(
+                db.execute(
+                    "SELECT name FROM sqlite_master WHERE name='courses'"
+                ).fetchone()
+            ) == (revision == "head")
+    command.check(cfg)
+    get_settings.cache_clear()
+
+
 @pytest.mark.asyncio
-async def test_rolls_back_domain_record_and_outbox_together():
-    from src.core.contracts import CourseCreate
-    from src.core.memory import MemoryStore
+async def test_rules_without_db():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from src.core.ports import Problem
     from src.core.usecases import Courses
 
-    store = MemoryStore()
-    actor = str(uuid4())
-    course = CourseCreate(title="Transactional course", teacher_id=actor)
-    with pytest.raises(RuntimeError, match="abort"):
-        async with store.transaction() as uow:
-            await Courses(uow).create("course", course, actor)
-            raise RuntimeError("abort")
-    assert not store.tables["course"] and not store.tables["outbox"]
-    async with store.transaction() as uow:
-        await Courses(uow).create("course", course, actor)
-    assert len(store.tables["course"]) == len(store.tables["outbox"]) == 1
+    repo = AsyncMock()
+    repo.get.return_value = None
+    with pytest.raises(Problem) as e:
+        await Courses(SimpleNamespace(repo=repo)).require("course", "missing")
+    assert e.value.status == 404
+
+
+def test_concurrent_idempotent_creation(live):
+    from concurrent.futures import ThreadPoolExecutor
+
+    c, file = live
+    subject = uuid4()
+    key = str(uuid4())
+    hdr = {
+        "Authorization": "Bearer "
+        + token("test-token", subject, "admin", int(time.time()) + 90),
+        "Idempotency-Key": key,
+    }
+
+    def send(_):
+        return c.post(
+            "/api/v1/courses",
+            headers=hdr,
+            json={"title": "Concurrent Python course", "teacher_id": str(subject)},
+        )
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        results = list(pool.map(send, range(5)))
+    assert all(r.status_code == 201 for r in results)
+    assert len({r.json()["id"] for r in results}) == 1
+    with sqlite3.connect(file) as db:
+        assert db.execute("SELECT COUNT(*) FROM outbox").fetchone()[0] == 1

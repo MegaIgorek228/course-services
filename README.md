@@ -1,19 +1,45 @@
-# Course Service — lab 04
+# Course Service · лабораторные 1–5
 
-The HTTP API invokes application use cases via repository and unit-of-work
-interfaces. The local adapter keeps state and outbox events in memory and
-commits or rolls back both together. See
-[ADR-0001](course-service/docs/adr-0001.md) for the architecture and alternatives.
+Сервис курсов, заданий, сдач и оценок. Исходный REST-контракт: [openapi.yaml](course-service/openapi.yaml), живая схема и формы запросов: http://127.0.0.1:8000/docs. Каталоги остальных сервисов не нужны для запуска.
 
-Run commands from `course-service`:
+## Запуск (Windows / PowerShell)
 
-```sh
-uv sync --locked
-uv run --locked pytest -q
-uv run --locked uvicorn src.main:app
+Из корня проекта, с установленным uv:
+
+```powershell
+cd course-service
+uv sync --locked --python 3.14
+Copy-Item .env.example .env
 ```
 
-Set `JWT_SECRET` and `WEBHOOK_SECRET` in your local environment for authenticated
-requests. The optional HTTP artifact probe has an explicit timeout and
-concurrency limit (see `course-service/.env.example`). With no origin, the
-probe performs no network calls. Data is reset when the service restarts.
+Заполни в локальном `.env` разные случайные значения для `JWT_SECRET` и `WEBHOOK_SECRET`; генератор: `uv run python -c "import secrets; print(secrets.token_hex(32))"`. Без ключей публичные GET работают, защищённые операции выключены. Не коммить `.env`.
+
+```powershell
+uv run alembic upgrade head
+uv run uvicorn src.main:app --host 127.0.0.1 --port 8000
+```
+
+Второй терминал из `course-service`: `uv run python -m pytest -q`. Для учебной проверки подписи создай токен: `uv run python -m examples.issue_token admin 12345678-1234-4234-8234-123456789abc`. Для остальных сценариев замени роль на `professor` или `student`. Этот локальный HS256-режим не проверяет токены реального Keycloak. В Swagger нажми Authorize и вставь токен. POST создания курса, задания и сдачи принимают UUID в `Idempotency-Key`: повтор с тем же телом возвращает исходный ответ, с другим телом даёт 409. GET передаёт `X-Request-ID` в ответ, как и остальные методы. Минимальный пример тела курса:
+
+```json
+{"title":"Введение в Python","teacher_id":"12345678-1234-4234-8234-123456789abc"}
+```
+
+Сценарий полностью, включая даты, лимит попыток одного студента, артефакты и оценку: [test_workflow.py](course-service/tests/test_workflow.py).
+
+## ЛР 4 · ADR: границы и паттерны
+
+[ADR-0001 (lab 04)](course-service/docs/adr-0001.md).
+
+
+MVC разделяет модель, представление и контроллер; MVP/MVVM удобнее при наличии интерактивного клиентского представления. Чистая архитектура отделяет правила от фреймворков, но набор отдельных классов на каждый запрос здесь избыточен. Выбрана слоистая архитектура с портами (идея hexagonal): маршруты FastAPI разбирают HTTP, `Courses` проверяет правила, `Repository` и `UnitOfWork` задают границу хранения. Фабрика `create_app` собирает приложение; Adapter преобразует ответы HTTP-хранилища в результат/ошибку предметной области. Сценарий можно вызвать с подменным репозиторием без сервера и SQL.
+
+Одна изменяющая операция = одна транзакция, включая строку `outbox` и, когда нужен, идемпотентный ответ. Ошибка откатывает всё. SQLite берёт слот писателя до чтения счётчика попыток. Для исходящих событий есть `src.db.outbox.deliver`: реплей неподтверждённых записей одним процессом, отметка только после подтверждения подписчика. Семантика at-least-once: сбой после публикации допускает повтор, получатель сверяет ID. Брокер Kafka целевой системы не разворачивается в лабораторной.
+
+## ЛР 5 · хранение
+
+![Сущности, типы и связи](course-service/docs/er.svg)
+
+Курс → задания → сдачи: 1:N; сдача → отзыв: 1:0..1, уникальный внешний ключ. Внешние ID преподавателя и студента принадлежат службе идентификации. Outbox и квитанции переживают перезапуск, не каскадируют при удалении агрегата. БД по умолчанию: локальная SQLite, асинхронный драйвер aiosqlite. В этой реализации поддерживается SQLite. Миграция 0001 фиксирует схему. На **пустой учебной копии** можно выполнить `uv run alembic downgrade base`, затем `uv run alembic upgrade head`; downgrade удаляет таблицы. Тест миграций делает этот цикл в отдельном временном файле. Тест N+1 на четырёх курсах с заданиями считает SELECT через событие SQLAlchemy: ручной цикл даёт 5, загрузка `selectinload` даёт 2 при тех же данных.
+
+Artifact availability uses the simple Lab 03 HTTP probe. Configure `ARTIFACT_PROBE_ORIGIN` to enable it. Retries, circuit breaking and signed delivery are introduced in Lab 06.

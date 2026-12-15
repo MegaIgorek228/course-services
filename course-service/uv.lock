@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -385,6 +385,7 @@ name = "course-services"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "aiosqlite" },
     { name = "alembic" },
     { name = "fastapi" },
     { name = "httpx" },
@@ -397,7 +398,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "aiosqlite" },
     { name = "black" },
     { name = "isort" },
     { name = "locust" },
@@ -418,7 +418,6 @@ lint = [
     { name = "ruff" },
 ]
 test = [
-    { name = "aiosqlite" },
     { name = "locust" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -427,6 +426,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aiosqlite", specifier = "==0.22.1" },
     { name = "alembic", specifier = "==1.20.0" },
     { name = "fastapi", specifier = "==0.141.1" },
     { name = "httpx", specifier = "==0.28.1" },
@@ -439,7 +439,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "aiosqlite", specifier = "==0.22.1" },
     { name = "black", specifier = "==26.5.1" },
     { name = "isort", specifier = "==9.0.1" },
     { name = "locust", specifier = "==2.46.5" },
@@ -460,7 +459,6 @@ lint = [
     { name = "ruff", specifier = "==0.16.8" },
 ]
 test = [
-    { name = "aiosqlite", specifier = "==0.22.1" },
     { name = "locust", specifier = "==2.46.5" },
     { name = "pytest", specifier = "==9.1.1" },
     { name = "pytest-asyncio", specifier = "==1.4.0" },

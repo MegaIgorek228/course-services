@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 
 from src.core.artifact_probe import ArtifactProbe
-from src.core.memory import MemoryStore
+from src.db.store import database
 
 
 @asynccontextmanager
@@ -11,6 +11,10 @@ async def lifespan_service_router(_app):
 
 @asynccontextmanager
 async def lifespan_app(app):
-    app.state.store = MemoryStore()
-    app.state.artifacts = ArtifactProbe(app.state.settings)
-    yield
+    cfg = app.state.settings
+    app.state.artifact_probe = ArtifactProbe(cfg)
+    engine, app.state.sessions = database(cfg.database_url)
+    try:
+        yield
+    finally:
+        await engine.dispose()
