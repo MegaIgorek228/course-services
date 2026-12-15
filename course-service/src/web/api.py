@@ -1,8 +1,10 @@
+import hmac
+import time
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
-from pydantic import HttpUrl
+from pydantic import BaseModel, HttpUrl
 
 from src.core import contracts as dto
 from src.core.ports import Problem
@@ -102,7 +104,7 @@ async def submission_get(id: UUID, s: Service):
 @api.get("/submissions/{id}/artifacts", response_model=list[HttpUrl])
 async def artifacts(id: UUID, request: Request, actor: Teacher, s: Service):
     row = await s.require("submission", id)
-    if row.artifacts_url and await request.app.state.artifact_probe.verify(id):
+    if row.artifacts_url and await request.app.state.artifacts.verify(id):
         return [row.artifacts_url]
     return []
 
@@ -120,3 +122,29 @@ async def review_get(id: UUID, actor: Reader, s: Service):
 @api.patch("/submissions/{id}/review", response_model=dto.Review)
 async def review_patch(id: UUID, body: dto.ReviewUpdate, actor: Teacher, s: Service):
     return await s.update("review", id, body)
+
+
+class ArtifactReady(BaseModel):
+    submission_id: UUID
+    artifacts_url: HttpUrl
+
+
+@api.post("/webhooks/artifacts")
+async def artifact_event(
+    body: ArtifactReady,
+    request: Request,
+    event: Annotated[UUID, Header(alias="X-Event-ID")],
+    stamp: Annotated[int, Header(alias="X-Timestamp")],
+    signature: Annotated[str, Header(alias="X-Signature")],
+):
+    cfg = request.app.state.settings
+    if not cfg.webhook_secret:
+        raise Problem(503, "Webhook not configured")
+    signed = f"{stamp}.{event}.".encode() + await request.body()
+    expected = hmac.digest(cfg.webhook_secret.encode(), signed, "sha256").hex()
+    if abs(time.time() - stamp) > cfg.webhook_skew or not hmac.compare_digest(
+        expected, signature
+    ):
+        raise Problem(401, "Invalid webhook signature or timestamp")
+    async with SqlUnitOfWork(request.app.state.sessions, write=True) as uow:
+        return await Courses(uow).artifact_ready(event, body.model_dump(mode="json"))

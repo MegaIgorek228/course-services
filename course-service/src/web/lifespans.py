@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
 
-from src.core.artifact_probe import ArtifactProbe
+import httpx
+
+from src.core.artifacts import ArtifactClient
 from src.db.store import database
 
 
@@ -12,9 +14,10 @@ async def lifespan_service_router(_app):
 @asynccontextmanager
 async def lifespan_app(app):
     cfg = app.state.settings
-    app.state.artifact_probe = ArtifactProbe(cfg)
     engine, app.state.sessions = database(cfg.database_url)
     try:
-        yield
+        async with httpx.AsyncClient(timeout=cfg.http_timeout, trust_env=False) as http:
+            app.state.artifacts = ArtifactClient(http, cfg)
+            yield
     finally:
         await engine.dispose()

@@ -23,9 +23,15 @@ class Settings(BaseSettings):
     app: AppSettings = Field(default_factory=AppSettings)
     database_url: str = "sqlite+aiosqlite:///./course.db"
     jwt_secret: str = ""
-    artifact_probe_origin: str = ""
-    artifact_probe_timeout: float = Field(default=1.0, gt=0)
-    artifact_probe_parallel: int = Field(default=4, ge=1)
+    webhook_secret: str = ""
+    webhook_skew: int = Field(default=300, ge=1)
+    artifacts_origin: str = ""
+    http_timeout: float = Field(default=2, gt=0)
+    http_retries: int = Field(default=2, ge=0, le=5)
+    http_backoff: float = Field(default=0.05, ge=0)
+    http_parallel: int = Field(default=4, ge=1)
+    http_threshold: int = Field(default=3, ge=1)
+    http_cooldown: float = Field(default=5, gt=0)
 
     model_config = SettingsConfigDict(
         extra="allow",

@@ -1,3 +1,4 @@
+import hmac
 import sqlite3
 import time
 from uuid import uuid4
@@ -17,6 +18,7 @@ def live(tmp_path, monkeypatch):
     file = tmp_path / "course.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{file}")
     monkeypatch.setenv("JWT_SECRET", "test-token")
+    monkeypatch.setenv("WEBHOOK_SECRET", "test-hook")
     get_settings.cache_clear()
     command.upgrade(Config("alembic.ini"), "head")
     app = create_app(get_settings(), (service_router,))
@@ -112,6 +114,51 @@ def test_contract_lifecycle(live):
         == 9
     )
     assert c.get(subpath).json()["review_id"]
+    import json
+
+    raw = json.dumps(
+        {"submission_id": sid, "artifacts_url": "https://assets.test/lab.zip"}
+    ).encode()
+    event = uuid4()
+
+    def signed(stamp):
+        sig = hmac.digest(
+            b"test-hook", f"{stamp}.{event}.".encode() + raw, "sha256"
+        ).hex()
+        return {
+            "X-Event-ID": str(event),
+            "X-Timestamp": str(stamp),
+            "X-Signature": sig,
+            "Content-Type": "application/json",
+        }
+
+    hook = p + "webhooks/artifacts"
+    stamp = int(time.time())
+    assert c.post(hook, headers=signed(stamp - 601), content=raw).status_code == 401
+    assert (
+        c.post(
+            hook, headers=signed(stamp), content=raw.replace(b".zip", b".tar")
+        ).status_code
+        == 401
+    )
+    for _ in range(2):
+        assert c.post(hook, headers=signed(stamp), content=raw).status_code == 200
+    assert c.get(subpath + "/artifacts", headers=teacher).status_code == 503
+    from unittest.mock import AsyncMock
+
+    c.app.state.artifacts.verify = AsyncMock(return_value=True)
+    assert c.get(subpath + "/artifacts", headers=teacher).json() == [
+        "https://assets.test/lab.zip"
+    ]
+    c.app.state.artifacts.verify.assert_awaited_once()
+
+    with sqlite3.connect(file) as db:
+        assert (
+            db.execute(
+                "SELECT COUNT(*) FROM outbox WHERE event='artifacts.ready'"
+            ).fetchone()[0]
+            == 1
+        )
     assert c.delete(p + "assignments/" + aid, headers=teacher).status_code == 204
     assert c.get(subpath).status_code == 404
     assert c.delete(p + "courses/" + cid, headers=admin).status_code == 204
