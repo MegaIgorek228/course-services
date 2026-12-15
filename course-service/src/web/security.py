@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from src.web.mock_data import Problem
+from src.core.ports import Problem
 
 bearer = HTTPBearer(auto_error=False)
 

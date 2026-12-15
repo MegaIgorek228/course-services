@@ -20,11 +20,14 @@ class AppSettings(BaseSettings):
 class Settings(BaseSettings):
     """Main settings class."""
 
+    app: AppSettings = Field(default_factory=AppSettings)
+    database_url: str = "sqlite+aiosqlite:///./course.db"
     jwt_secret: str = ""
+    webhook_secret: str = ""
+    webhook_skew: int = Field(default=300, ge=1)
     artifact_probe_origin: str = ""
     artifact_probe_timeout: float = Field(default=1.0, gt=0)
     artifact_probe_parallel: int = Field(default=4, ge=1)
-    app: AppSettings = Field(default_factory=AppSettings)
 
     model_config = SettingsConfigDict(
         extra="allow",

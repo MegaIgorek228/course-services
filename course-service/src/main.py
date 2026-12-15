@@ -1,5 +1,4 @@
 """Main entry point for the course service application."""
-from typing import List
 import logging
 import logging.config
 
@@ -20,5 +19,4 @@ settings = get_settings()
 routers = (service_router,)
 app = create_app(settings, routers, lifespan=lifespan_app)
 
-# lazy % formatting (исправление W1203)
-logger.debug(f"Created app = {app} with settings = {settings}")
+logger.debug("Created course-service application")

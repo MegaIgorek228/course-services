@@ -7,10 +7,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from src.core.artifact_probe import ArtifactProbe
+from src.core.ports import Problem
 from src.web.api import api
 from src.web.lifespans import lifespan_app
-from src.web.mock_data import MockCourses, Problem
 
 request_id = ContextVar("request_id", default=None)
 
@@ -33,8 +32,6 @@ def create_app(settings, routers: tuple, **kwargs):
     kwargs.setdefault("lifespan", lifespan_app)
     app = FastAPI(**settings.app.model_dump(), **kwargs)
     app.state.settings = settings
-    app.state.artifact_probe = ArtifactProbe(settings)
-    app.state.mock_courses = MockCourses()
     for router in (*routers, api):
         app.include_router(router)
 
