@@ -94,8 +94,9 @@ PATCH ACTIVE → ACTIVE MISS и удаляет курс. Токен создаё
   со сборкой образа и E2E. При покрытии src ниже 75% проверка завершается ошибкой.
 
 ```powershell
-uv run --locked ruff check src tests examples/demo.py examples/storage.py examples/show.py
-uv run --locked mypy src
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked mypy src tests examples migrations generated
 uv run --locked python -m pytest -q --cov=src --cov-fail-under=75
 ```
 

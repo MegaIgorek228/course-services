@@ -5,7 +5,8 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
-from src.core.contracts import ReviewCreate, SubmissionCreate
+from pydantic import AnyUrl
+from src.core.contracts import ReviewCreate, Status3, SubmissionCreate, Type
 from src.core.ports import Problem, Repository
 from src.core.usecases import Courses, fingerprint
 
@@ -37,7 +38,7 @@ async def test_attempt_limit_blocks_submission_before_write(service):
     )
     service.repo.count_attempts.return_value = 3
     body = SubmissionCreate(
-        assignment_id=course_task, repository_url="https://example.org/lab"
+        assignment_id=course_task, repository_url=AnyUrl("https://example.org/lab")
     )
     with pytest.raises(Problem) as error:
         await service.create("submission", body, student)
@@ -50,7 +51,7 @@ async def test_attempt_limit_blocks_submission_before_write(service):
 @pytest.mark.asyncio
 async def test_duplicate_review_is_rejected(service):
     service.repo.get.side_effect = [object(), object()]
-    body = ReviewCreate(type="MANUAL", mark=8, status="PASSED")
+    body = ReviewCreate(type=Type.MANUAL, mark=8, status=Status3.PASSED)
     with pytest.raises(Problem) as error:
         await service.create("review", body, "teacher", parent=uuid4())
     assert error.value.status == 409

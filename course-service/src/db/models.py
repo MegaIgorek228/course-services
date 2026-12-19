@@ -1,5 +1,7 @@
 """Persistence models. IDs and UTC instants use portable UUID/ISO text."""
 
+from __future__ import annotations
+
 from sqlalchemy import JSON, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.ext.asyncio import AsyncAttrs
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -22,7 +24,7 @@ class Course(Entity):
     status: Mapped[str]
     created_at: Mapped[str]
     updated_at: Mapped[str]
-    assignments: Mapped[list["Assignment"]] = relationship(
+    assignments: Mapped[list[Assignment]] = relationship(
         lazy="raise", passive_deletes="all"
     )
 
@@ -52,9 +54,7 @@ class Submission(Entity):
     submitted_at: Mapped[str]
     status: Mapped[str]
     artifacts_url: Mapped[str | None]
-    review: Mapped["Review | None"] = relationship(
-        lazy="selectin", passive_deletes="all"
-    )
+    review: Mapped[Review | None] = relationship(lazy="selectin", passive_deletes="all")
 
     @property
     def review_id(self):

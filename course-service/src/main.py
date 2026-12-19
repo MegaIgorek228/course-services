@@ -1,4 +1,5 @@
 """Main entry point for the course service application."""
+
 import logging
 import logging.config
 

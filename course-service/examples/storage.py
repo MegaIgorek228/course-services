@@ -1,4 +1,5 @@
 """Compose-only stand-in. Every valid submission ID has a demo file."""
+
 from uuid import UUID
 
 from fastapi import FastAPI

@@ -3,8 +3,8 @@
 from src.core.contracts import (  # noqa: F401
     Assignment,
     AssignmentCreate,
-    AssignmentUpdate,
     AssignmentsList,
+    AssignmentUpdate,
     Course,
     CourseCreate,
     CoursesList,

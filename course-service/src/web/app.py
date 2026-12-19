@@ -11,7 +11,7 @@ from src.core.ports import Problem
 from src.web.api import api
 from src.web.lifespans import lifespan_app
 
-request_id = ContextVar("request_id", default=None)
+request_id: ContextVar[str | None] = ContextVar("request_id", default=None)
 
 
 def error(request, status, message):

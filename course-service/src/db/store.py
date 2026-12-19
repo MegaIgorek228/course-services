@@ -1,13 +1,17 @@
-from sqlalchemy import event, func, select, text
+from sqlalchemy import event, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.sql.functions import count
 
 from src.core.ports import Problem
 from src.db import models as m
 
-TABLES = {
+PAGED: dict[str, type[m.Course] | type[m.Assignment]] = {
     "course": m.Course,
     "assignment": m.Assignment,
+}
+TABLES: dict[str, type[m.Entity]] = {
+    **PAGED,
     "submission": m.Submission,
     "review": m.Review,
     "outbox": m.Outbox,
@@ -33,12 +37,12 @@ class SqlRepository:
 
     async def get(self, kind, id):
         model = TABLES[kind]
-        field = model.submission_id if kind == "review" else model.id
+        field = m.Review.submission_id if kind == "review" else model.id
         return await self.session.scalar(select(model).where(field == str(id)))
 
     async def page(self, kind, offset, limit):
-        model = TABLES[kind]
-        total = await self.session.scalar(select(func.count()).select_from(model))
+        model: type[m.Course] | type[m.Assignment] = PAGED[kind]
+        total = await self.session.scalar(select(count()).select_from(model))
         rows = await self.session.scalars(
             select(model)
             .order_by(model.created_at, model.id)
@@ -49,7 +53,7 @@ class SqlRepository:
 
     async def count_attempts(self, assignment, student):
         return await self.session.scalar(
-            select(func.count())
+            select(count())
             .select_from(m.Submission)
             .where(
                 m.Submission.assignment_id == assignment,

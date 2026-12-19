@@ -5,10 +5,12 @@ import json
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from pydantic import BaseModel
+
 from src.core import contracts as dto
 from src.core.ports import Problem, UnitOfWork
 
-SCHEMAS = {
+SCHEMAS: dict[str, type[BaseModel]] = {
     "course": dto.Course,
     "assignment": dto.Assignment,
     "submission": dto.Submission,

@@ -37,15 +37,12 @@ async def test_offline():
 @pytest.mark.unit
 def test_task_policy(monkeypatch):
     assert publish_outbox.max_retries == 3
-    monkeypatch.setattr(
-        "src.tasks.publish_batch", AsyncMock(side_effect=ConnectionError())
-    )
+    failed_publish = AsyncMock(side_effect=ConnectionError())
+    monkeypatch.setattr("src.tasks.publish_batch", failed_publish)
     result = publish_outbox.apply(throw=False)
     assert result.failed()
     assert isinstance(result.result, ConnectionError)
-    from src.tasks import publish_batch
-
-    assert publish_batch.await_count == 4
+    assert failed_publish.await_count == 4
 
 
 @pytest.fixture

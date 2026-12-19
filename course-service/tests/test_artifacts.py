@@ -58,7 +58,7 @@ async def test_real_fault_server(upstream):
         artifacts_origin=upstream, http_timeout=0.15, http_retries=0, http_threshold=10
     )
     async with httpx.AsyncClient(trust_env=False) as http:
-        for query, expected in [
+        cases: list[tuple[dict[str, str | int | float], bool | int]] = [
             ({}, True),
             ({"status_code": 404}, False),
             ({"status_code": 400}, 502),
@@ -66,7 +66,8 @@ async def test_real_fault_server(upstream):
             ({"broken_content": "true"}, 503),
             ({"broken_stream": "true"}, 503),
             ({"delay": 0.4}, 503),
-        ]:
+        ]
+        for query, expected in cases:
             # Keep fault parameters alongside the requested submission ID.
             http.params = query
             adapter = ArtifactClient(http, cfg)
@@ -82,7 +83,7 @@ async def test_real_fault_server(upstream):
 @pytest.mark.unit
 async def test_retry_circuit_half_open_and_bulkhead():
     calls, active, peak = 0, 0, 0
-    status, pause = 503, 0
+    status, pause = 503, 0.0
 
     async def upstream(request):
         nonlocal calls, active, peak

@@ -3,10 +3,7 @@ import pytest
 
 @pytest.mark.parametrize(
     "url_path,status,response_json",
-    (
-        ("/", 404, {"detail": "Not Found"}),
-        ("/service", 200, {"healthy": True})
-    )
+    (("/", 404, {"detail": "Not Found"}), ("/service", 200, {"healthy": True})),
 )
 @pytest.mark.integration
 def test_get(app_client, url_path, status, response_json):
@@ -14,11 +11,13 @@ def test_get(app_client, url_path, status, response_json):
     assert response.status_code == status
     assert response.json() == response_json
 
+
 @pytest.mark.integration
 def test_get_openapi(app_client):
     response = app_client.get("/openapi.json")
     assert response.status_code == 200
     assert response.json().get("openapi") == "3.1.0"
+
 
 @pytest.mark.integration
 def test_get_swagger(app_client):
