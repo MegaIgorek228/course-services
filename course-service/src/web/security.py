@@ -3,7 +3,7 @@ import hashlib
 import hmac
 import json
 import time
-from typing import Annotated
+from typing import Annotated, NamedTuple
 from uuid import UUID
 
 from fastapi import Depends, Request
@@ -34,6 +34,11 @@ def decode(part):
     return json.loads(
         base64.b64decode(part + "=" * (-len(part) % 4), altchars=b"-_", validate=True)
     )
+
+
+class Actor(NamedTuple):
+    id: str
+    role: str
 
 
 def require(*roles):
@@ -69,6 +74,6 @@ def require(*roles):
             raise Problem(401, "Invalid or expired token") from exc
         if role not in roles:
             raise Problem(403, "Role not allowed")
-        return subject
+        return Actor(subject, role)
 
     return auth

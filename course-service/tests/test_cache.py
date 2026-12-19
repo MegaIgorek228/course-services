@@ -92,7 +92,11 @@ def test_redis_workflow(redis_url, tmp_path, monkeypatch):
             res = c.post(
                 "/api/v1/courses",
                 headers=admin,
-                json={"title": "Redis course", "teacher_id": str(uuid4())},
+                json={
+                    "title": "Redis course",
+                    "description": "Практический курс программирования на Python",
+                    "teacher_id": str(uuid4()),
+                },
             )
             assert res.status_code == 201
             cid = res.json()["id"]

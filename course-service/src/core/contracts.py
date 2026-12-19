@@ -14,7 +14,7 @@ from pydantic import AnyUrl, AwareDatetime, BaseModel, Field
 
 class CourseCreate(BaseModel):
     title: Annotated[str, Field(min_length=1, max_length=15)]
-    description: Annotated[str, Field(min_length=32, max_length=1024)] | None = None
+    description: Annotated[str, Field(min_length=32, max_length=1024)]
     teacher_id: UUID
 
 
@@ -30,7 +30,9 @@ class CourseUpdate(BaseModel):
     status: Status | None = None
 
 
-class Course(CourseCreate):
+class Course(BaseModel):
+    teacher_id: UUID
+    description: Annotated[str, Field(min_length=32, max_length=1024)] | None = None
     # Existing courses may have titles created under the previous 255-character limit.
     title: Annotated[str, Field(min_length=1, max_length=255)]
     id: UUID

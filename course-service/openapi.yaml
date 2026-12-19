@@ -96,7 +96,7 @@ paths:
       security: [{ bearerAuth: [] }]
       tags: [Courses]
       summary: Удалить курс
-      description: Доступно администратору и профессору
+      description: Доступно только администратору
       responses:
         "204":
           description: Курс удален
@@ -180,7 +180,7 @@ paths:
       security: [{ bearerAuth: [] }]
       tags: [Submissions]
       summary: Отправить работу на проверку
-      description: Доступно студенту. Лимит попыток контролируется на бэкенде.
+      description: Только для активного курса в пределах дат задания включительно (UTC) и лимита попыток.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -202,6 +202,7 @@ paths:
       - $ref: "#/components/parameters/PathId"
     get:
       tags: [Submissions]
+      security: [{ bearerAuth: [] }]
       summary: Получить информацию о сдаче
       responses:
         "200":
@@ -218,7 +219,7 @@ paths:
       security: [{ bearerAuth: [] }]
       tags: [Submissions]
       summary: Получить артефакты сдачи
-      description: Доступно профессору
+      description: Доступно назначенному преподавателю
       responses:
         "200":
           description: Список артефактов (ссылки)
@@ -237,8 +238,10 @@ paths:
     post:
       security: [{ bearerAuth: [] }]
       tags: [Reviews]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       summary: Оставить отзыв (создать проверку)
-      description: Доступно профессору
+      description: Доступно назначенному преподавателю
       requestBody:
         required: true
         content:
@@ -256,7 +259,7 @@ paths:
       security: [{ bearerAuth: [] }]
       tags: [Reviews]
       summary: Получить отзыв о работе
-      description: Доступно студенту и профессору
+      description: Доступно автору сдачи и назначенному преподавателю
       responses:
         "200":
           description: Данные отзыва
@@ -268,7 +271,7 @@ paths:
       security: [{ bearerAuth: [] }]
       tags: [Reviews]
       summary: Обновить отзыв
-      description: Доступно профессору (например, для изменения оценки после апелляции)
+      description: Доступно назначенному преподавателю (например, для изменения оценки после апелляции)
       requestBody:
         required: true
         content:
@@ -317,7 +320,7 @@ components:
   schemas:
     CourseCreate:
       type: object
-      required: [title, teacher_id]
+      required: [title, description, teacher_id]
       properties:
         title: { type: string, minLength: 1, maxLength: 15 }
         description: { type: string, minLength: 32, maxLength: 1024 }

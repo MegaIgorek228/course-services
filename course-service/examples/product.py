@@ -41,6 +41,7 @@ def walkthrough(client):
         "courses",
         {
             "title": "Основы Python",
+            "description": "Практический курс программирования на Python",
             "teacher_id": str(users["professor"]),
         },
         uuid4(),
@@ -90,6 +91,7 @@ def walkthrough(client):
                 "mark": 9,
                 "feedback": "Работа зачтена",
             },
+            uuid4(),
         )
         print("Оценка выставлена")
         result = send("student", "GET", review).json()

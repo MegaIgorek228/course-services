@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 import time
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import httpx
@@ -103,7 +104,11 @@ def exercise(client, subject, jwt, signing, verify_cache=False):
         "/courses",
         201,
         admin,
-        {"title": "Python demo", "teacher_id": subject},
+        {
+            "title": "Python demo",
+            "description": "Практический курс программирования на Python",
+            "teacher_id": subject,
+        },
     )["id"]
     hit("get", "/courses", 200)
     hit("get", "/courses/{id}", 200, id=cid)
@@ -117,8 +122,8 @@ def exercise(client, subject, jwt, signing, verify_cache=False):
         "title": "Demo",
         "course_id": cid,
         "attempts_limit": 3,
-        "date_start": "2026-01-01",
-        "date_end": "2026-12-31",
+        "date_start": str(datetime.now(UTC).date() - timedelta(days=1)),
+        "date_end": str(datetime.now(UTC).date() + timedelta(days=1)),
     }
     aid = hit("post", "/assignments", 201, teacher, data)["id"]
     hit("get", "/assignments", 200)
@@ -131,7 +136,7 @@ def exercise(client, subject, jwt, signing, verify_cache=False):
         student,
         {"assignment_id": aid, "repository_url": "https://example.test/edu"},
     )["id"]
-    hit("get", "/submissions/{id}", 200, id=sid)
+    hit("get", "/submissions/{id}", 200, student, id=sid)
     review = {"type": "MANUAL", "status": "PASSED", "mark": 8.0}
     hit("post", "/submissions/{id}/review", 201, teacher, review, id=sid)
     hit("get", "/submissions/{id}/review", 200, student, id=sid)

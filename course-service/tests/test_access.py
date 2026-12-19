@@ -37,7 +37,7 @@ async def test_admin_guard(case, expected):
         jwt += "x"
     cred = HTTPAuthorizationCredentials(scheme="Bearer", credentials=jwt)
     if expected == 200:
-        assert await admin(req, cred) == str(user)
+        assert await admin(req, cred) == (str(user), "admin")
     else:
         with pytest.raises(Problem) as error:
             await admin(req, None if case == "missing" else cred)
