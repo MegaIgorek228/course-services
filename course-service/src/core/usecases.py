@@ -42,6 +42,26 @@ class Courses:
             raise Problem(404, f"{kind} not found")
         return obj
 
+    async def check_course(self, course_id, actor):
+        if actor.role == "admin":
+            return
+        course = await self.require("course", course_id)
+        if actor.role != "professor" or course.teacher_id != actor.id:
+            raise Problem(403, "Not assigned to this course")
+
+    async def check_assignment(self, assignment_id, actor):
+        assignment = await self.require("assignment", assignment_id)
+        await self.check_course(assignment.course_id, actor)
+
+    async def access_submission(self, submission_id, actor):
+        submission = await self.require("submission", submission_id)
+        if actor.role == "student":
+            if submission.student_id != actor.id:
+                raise Problem(403, "Not your submission")
+        else:
+            await self.check_assignment(submission.assignment_id, actor)
+        return submission
+
     async def page(self, kind, offset, limit):
         rows, total = await self.repo.page(kind, offset, limit)
         return {
@@ -78,6 +98,8 @@ class Courses:
     async def create(self, kind, body, actor, key=None, parent=None):
         data = body.model_dump(mode="json")
         scope = f"{actor}:{kind}"
+        if kind == "review":
+            scope = f"{actor}:review:{parent}"
         if key and (previous := await self.replay(scope, key, data)):
             return previous
         stamp = now()
@@ -90,6 +112,12 @@ class Courses:
             values.update(created_at=stamp, updated_at=stamp)
         elif kind == "submission":
             assignment = await self.require("assignment", data["assignment_id"])
+            course = await self.require("course", assignment.course_id)
+            if course.status != "ACTIVE":
+                raise Problem(409, "Course is not active")
+            today = stamp[:10]  # UTC date in ISO format
+            if not assignment.date_start <= today <= assignment.date_end:
+                raise Problem(409, "Outside submission period")
             if (
                 await self.repo.count_attempts(assignment.id, actor)
                 >= assignment.attempts_limit
@@ -118,6 +146,8 @@ class Courses:
     async def update(self, kind, id, body):
         obj = await self.require(kind, id)
         data = body.model_dump(mode="json", exclude_unset=True)
+        if kind == "course" and data.get("description", "") is None:
+            raise Problem(422, "Course description cannot be null")
         for key, value in data.items():
             if value is None and key not in {
                 "description",

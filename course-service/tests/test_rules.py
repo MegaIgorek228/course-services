@@ -33,9 +33,16 @@ def test_same_day_assignment_is_valid():
 async def test_attempt_limit_blocks_submission_before_write(service):
     course_task = uuid4()
     student = str(uuid4())
-    service.repo.get.return_value = SimpleNamespace(
-        id=str(course_task), attempts_limit=3
-    )
+    service.repo.get.side_effect = [
+        SimpleNamespace(
+            id=str(course_task),
+            course_id="c",
+            attempts_limit=3,
+            date_start="2000-01-01",
+            date_end="2099-12-31",
+        ),
+        SimpleNamespace(status="ACTIVE"),
+    ]
     service.repo.count_attempts.return_value = 3
     body = SubmissionCreate(
         assignment_id=course_task, repository_url=AnyUrl("https://example.org/lab")
@@ -116,3 +123,29 @@ async def test_deletion_records_aggregate_id(service):
     assert saved.args == ("outbox",)
     assert saved.kwargs["event"] == "course.deleted"
     assert saved.kwargs["aggregate_id"] == str(cid)
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "status,day",
+    [
+        ("ACTIVE", "2026-09-01"),
+        ("ACTIVE", "2026-09-03"),
+        ("DRAFT", "2026-09-02"),
+        ("CLOSED", "2026-09-02"),
+    ],
+)
+async def test_submission_window(service, monkeypatch, status, day):
+    monkeypatch.setattr("src.core.usecases.now", lambda: "2026-09-02T12:00:00+00:00")
+    service.repo.get.side_effect = [
+        SimpleNamespace(course_id="c", date_start=day, date_end=day),
+        SimpleNamespace(status=status),
+    ]
+    body = SubmissionCreate(
+        assignment_id=uuid4(), repository_url=AnyUrl("https://example.org/lab")
+    )
+    with pytest.raises(Problem) as error:
+        await service.create("submission", body, "student")
+    assert error.value.status == 409
+    service.repo.save.assert_not_awaited()

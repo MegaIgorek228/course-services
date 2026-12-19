@@ -11,17 +11,20 @@ from src.core.cache import check_rate, invalidate, read_card
 from src.core.ports import Problem
 from src.core.usecases import Courses, view
 from src.db.store import SqlUnitOfWork
-from src.web.security import require
+from src.web.security import Actor, require
 
-api = APIRouter(prefix="/api/v1")
+api = APIRouter(
+    prefix="/api/v1",
+    responses={500: {"model": dto.Error, "description": "Internal server error"}},
+)
 Key = Annotated[UUID, Header(alias="Idempotency-Key")]
 Offset = Annotated[int, Query(ge=0)]
 Limit = Annotated[int, Query(ge=1, le=100)]
-Admin = Annotated[str, Depends(require("admin"))]
-Teacher = Annotated[str, Depends(require("professor"))]
-Staff = Annotated[str, Depends(require("admin", "professor"))]
-Student = Annotated[str, Depends(require("student"))]
-Reader = Annotated[str, Depends(require("student", "professor"))]
+Admin = Annotated[Actor, Depends(require("admin"))]
+Teacher = Annotated[Actor, Depends(require("professor"))]
+Staff = Annotated[Actor, Depends(require("admin", "professor"))]
+Student = Annotated[Actor, Depends(require("student"))]
+Reader = Annotated[Actor, Depends(require("student", "professor"))]
 
 
 async def cases(request: Request):
@@ -46,7 +49,7 @@ async def courses(s: Service, offset: Offset = 0, limit: Limit = 10):
 
 @api.post("/courses", status_code=201, response_model=dto.Course)
 async def course_create(body: dto.CourseCreate, key: Key, actor: Admin, s: Service):
-    return await s.create("course", body, actor, key)
+    return await s.create("course", body, actor.id, key)
 
 
 @api.get("/courses/{id}", response_model=dto.Course)
@@ -68,11 +71,12 @@ async def course_get(id: UUID, s: Service, request: Request, response: Response)
 
 @api.patch("/courses/{id}", response_model=dto.Course)
 async def course_patch(id: UUID, body: dto.CourseUpdate, actor: Staff, s: Service):
+    await s.check_course(id, actor)
     return await s.update("course", id, body)
 
 
 @api.delete("/courses/{id}", status_code=204)
-async def course_delete(id: UUID, actor: Staff, s: Service):
+async def course_delete(id: UUID, actor: Admin, s: Service):
     await s.delete("course", id)
     return Response(status_code=204)
 
@@ -86,7 +90,8 @@ async def assignments(s: Service, offset: Offset = 0, limit: Limit = 10):
 async def assignment_create(
     body: dto.AssignmentCreate, key: Key, actor: Staff, s: Service
 ):
-    return await s.create("assignment", body, actor, key)
+    await s.check_course(body.course_id, actor)
+    return await s.create("assignment", body, actor.id, key)
 
 
 @api.get("/assignments/{id}", response_model=dto.Assignment)
@@ -98,11 +103,13 @@ async def assignment_get(id: UUID, s: Service):
 async def assignment_patch(
     id: UUID, body: dto.AssignmentUpdate, actor: Staff, s: Service
 ):
+    await s.check_assignment(id, actor)
     return await s.update("assignment", id, body)
 
 
 @api.delete("/assignments/{id}", status_code=204)
 async def assignment_delete(id: UUID, actor: Staff, s: Service):
+    await s.check_assignment(id, actor)
     await s.delete("assignment", id)
     return Response(status_code=204)
 
@@ -111,34 +118,39 @@ async def assignment_delete(id: UUID, actor: Staff, s: Service):
 async def submission_create(
     body: dto.SubmissionCreate, key: Key, actor: Student, s: Service
 ):
-    return await s.create("submission", body, actor, key)
+    return await s.create("submission", body, actor.id, key)
 
 
 @api.get("/submissions/{id}", response_model=dto.Submission)
-async def submission_get(id: UUID, s: Service):
-    return view("submission", await s.require("submission", id))
+async def submission_get(id: UUID, actor: Reader, s: Service):
+    return view("submission", await s.access_submission(id, actor))
 
 
 @api.get("/submissions/{id}/artifacts", response_model=list[HttpUrl])
 async def artifacts(id: UUID, request: Request, actor: Teacher, s: Service):
-    row = await s.require("submission", id)
+    row = await s.access_submission(id, actor)
     if row.artifacts_url and await request.app.state.artifacts.verify(id):
         return [row.artifacts_url]
     return []
 
 
 @api.post("/submissions/{id}/review", status_code=201, response_model=dto.Review)
-async def review_create(id: UUID, body: dto.ReviewCreate, actor: Teacher, s: Service):
-    return await s.create("review", body, actor, parent=id)
+async def review_create(
+    id: UUID, body: dto.ReviewCreate, key: Key, actor: Teacher, s: Service
+):
+    await s.access_submission(id, actor)
+    return await s.create("review", body, actor.id, key, parent=id)
 
 
 @api.get("/submissions/{id}/review", response_model=dto.Review)
 async def review_get(id: UUID, actor: Reader, s: Service):
+    await s.access_submission(id, actor)
     return view("review", await s.require("review", id))
 
 
 @api.patch("/submissions/{id}/review", response_model=dto.Review)
 async def review_patch(id: UUID, body: dto.ReviewUpdate, actor: Teacher, s: Service):
+    await s.access_submission(id, actor)
     return await s.update("review", id, body)
 
 
