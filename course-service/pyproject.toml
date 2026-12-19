@@ -1,0 +1,80 @@
+[project]
+name = "course-services"
+version = "0.1.0"
+description = "Course service description"
+requires-python = ">=3.14"
+dependencies = [
+    "aiosqlite==0.22.1",
+    "httpx==0.28.1",
+    "alembic==1.20.0",
+    "fastapi==0.141.1",
+    "pydantic==2.13.5",
+    "pydantic-settings==2.15.0",
+    "pyyaml==6.0.3",
+    "sqlalchemy==2.0.54",
+    "uvicorn==0.53.0",
+    "celery[redis]>=5.6",
+    "redis>=8.2.1",
+    "celery-types>=0.26.0",
+]
+
+[dependency-groups]
+dev = [
+    { include-group = "test" },
+    { include-group = "lint" },
+]
+lint = [
+    "black==26.5.1",
+    "isort==9.0.1",
+    "mypy==2.3.1",
+    "pylint==4.0.8",
+    "radon==6.0.1",
+    "ruff==0.16.8",
+]
+test = [
+    "email-validator>=2.0.0",
+    "httpx2>=2.0.0",
+    "locust==2.46.5",
+    "pytest==9.1.1",
+    "pytest-asyncio==1.4.0",
+    "pytest-cov==7.1.0",
+    "testcontainers[redis]>=4.15.0",
+]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "unit: isolated rules with no live database, server or broker",
+    "integration: interaction of web, persistence or infrastructure components",
+    "system: complete client scenario through live HTTP servers",
+]
+
+[tool.isort]
+profile = "black"
+line_length = 88
+src_paths = ["src", "tests"]
+
+[tool.pylint.main]
+# Resolve dynamic Alembic proxies using its bundled type stubs.
+prefer-stubs = true
+
+[tool.mypy]
+python_version = "3.14"
+check_untyped_defs = true
+ignore_missing_imports = true
+warn_unused_configs = true
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.black]
+line-length = 88
+target-version = ["py311"]
