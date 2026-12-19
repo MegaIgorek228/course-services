@@ -21,6 +21,7 @@ from src.web.security import token
 
 
 @pytest.mark.asyncio
+@pytest.mark.unit
 async def test_offline():
     cfg = Settings(redis_url="", rate_limit=1)
     load = AsyncMock(return_value={"title": "Python"})
@@ -33,6 +34,7 @@ async def test_offline():
     assert load.await_count == 2
 
 
+@pytest.mark.unit
 def test_task_policy(monkeypatch):
     assert publish_outbox.max_retries == 3
     monkeypatch.setattr(
@@ -59,6 +61,7 @@ def redis_url():
         yield f"redis://{host}:{port}/0"
 
 
+@pytest.mark.integration
 def test_redis_workflow(redis_url, tmp_path, monkeypatch):
     file = tmp_path / "course.db"
     secret = uuid4().hex

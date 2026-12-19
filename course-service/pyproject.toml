@@ -39,6 +39,12 @@ test = [
 ]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "unit: isolated rules with no live database, server or broker",
+    "integration: interaction of web, persistence or infrastructure components",
+    "system: complete client scenario through live HTTP servers",
+]
 
 [tool.isort]
 profile = "black"

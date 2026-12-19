@@ -23,9 +23,11 @@ jobs:
           uv sync --locked
       - name: Lint and type analysis
         run: |
-          uv run --locked ruff check src tests examples/demo.py examples/storage.py examples/show.py
+          uv run --locked ruff check src tests examples/demo.py examples/storage.py examples/show.py examples/product.py
           uv run --locked mypy src
       - name: Unit, Testcontainers and HTTP tests
         run: uv run --locked python -m pytest -q --cov=src --cov-report=term-missing --cov-fail-under=75
       - name: Build image and run Compose E2E
-        run: uv run --locked python -m examples.demo
+        run: |
+          uv run --locked python -m examples.demo
+          uv run --locked python -m examples.product

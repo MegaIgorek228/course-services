@@ -11,6 +11,7 @@ import time
 from uuid import uuid4
 
 import httpx
+import pytest
 import yaml
 from alembic import command
 from alembic.config import Config
@@ -58,6 +59,7 @@ def server(app, env, ready):
             process.wait(timeout=10)
 
 
+@pytest.mark.system
 def test_all_contract_routes_over_http(tmp_path, monkeypatch):
     subject, jwt, signing = str(uuid4()), uuid4().hex, uuid4().hex
     monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{tmp_path / 'wire.db'}")

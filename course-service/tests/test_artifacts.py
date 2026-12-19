@@ -52,6 +52,7 @@ def upstream():
 
 
 @pytest.mark.asyncio
+@pytest.mark.integration
 async def test_real_fault_server(upstream):
     cfg = Settings(
         artifacts_origin=upstream, http_timeout=0.15, http_retries=0, http_threshold=10
@@ -78,6 +79,7 @@ async def test_real_fault_server(upstream):
 
 
 @pytest.mark.asyncio
+@pytest.mark.unit
 async def test_retry_circuit_half_open_and_bulkhead():
     calls, active, peak = 0, 0, 0
     status, pause = 503, 0

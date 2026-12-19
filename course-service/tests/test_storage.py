@@ -8,6 +8,7 @@ from src.db.store import SqlUnitOfWork, database
 
 
 @pytest.mark.asyncio
+@pytest.mark.integration
 async def test_query_count_and_rollback(tmp_path):
     engine, sessions = database(f"sqlite+aiosqlite:///{tmp_path / 'store.db'}")
     try:
@@ -84,6 +85,7 @@ async def test_query_count_and_rollback(tmp_path):
 
 
 @pytest.mark.asyncio
+@pytest.mark.integration
 async def test_outbox_retries_unacknowledged_event(tmp_path):
     from unittest.mock import AsyncMock
 

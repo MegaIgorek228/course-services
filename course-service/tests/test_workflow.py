@@ -28,6 +28,7 @@ def live(tmp_path, monkeypatch):
     get_settings.cache_clear()
 
 
+@pytest.mark.integration
 def test_contract_lifecycle(live):
     c, file = live
     p = "/api/v1/"
@@ -171,6 +172,7 @@ def test_contract_lifecycle(live):
     )
 
 
+@pytest.mark.integration
 def test_migration_roundtrip(tmp_path, monkeypatch):
     file = tmp_path / "migrations.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{file}")
@@ -189,6 +191,7 @@ def test_migration_roundtrip(tmp_path, monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.unit
 async def test_rules_without_db():
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
@@ -203,6 +206,7 @@ async def test_rules_without_db():
     assert e.value.status == 404
 
 
+@pytest.mark.integration
 def test_concurrent_idempotent_creation(live):
     from concurrent.futures import ThreadPoolExecutor
 

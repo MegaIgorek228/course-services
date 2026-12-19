@@ -23,6 +23,7 @@ from src.web.security import require, token
         ("disabled", 503),
     ],
 )
+@pytest.mark.unit
 async def test_admin_guard(case, expected):
     admin = require("admin")
     secret = uuid4().hex

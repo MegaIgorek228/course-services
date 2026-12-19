@@ -2,6 +2,45 @@
 
 Сервис курсов, заданий, сдач и оценок. Исходный REST-контракт: [openapi.yaml](course-service/openapi.yaml), живая схема и формы запросов: http://127.0.0.1:8000/docs. Каталоги остальных сервисов не нужны для запуска.
 
+## Как показать продукт
+
+На работающем стенде из каталога `course-service` выполните
+`uv run --locked python -m examples.product --pause`. Для запуска с нуля сначала
+выполните `uv run --locked python -m examples.demo` с запущенным Docker Desktop.
+Сценарий создаёт курс, активирует его, выдаёт задание, дважды отправляет одну
+сдачу с тем же ключом и показывает полученную студентом оценку. В паузе
+откройте напечатанные ссылки. Enter удалит созданный курс с его учебными
+данными. События и квитанции сохраняются. Без --pause очистка выполняется сразу.
+
+### Как проходит POST /api/v1/submissions
+
+1. При запуске src/main.py вызывает create_app из src/web/app.py. Приложение
+   подключает маршруты, а при запросе correlation устанавливает X-Request-ID.
+2. src/web/api.py связывает маршрут с submission_create. FastAPI проверяет
+   SubmissionCreate из src/core/contracts.py, Idempotency-Key и зависимость
+   Student из src/web/security.py. cases открывает SqlUnitOfWork.
+3. src/core/usecases.py → Courses.create проверяет квитанцию, существование
+   задания и число попыток конкретного студента. Повтор возвращает прежний
+   результат, изменённое тело с прежним ключом даёт 409.
+4. src/db/store.py → SqlRepository.save сохраняет запись и вызывает flush.
+   Сдача, событие submission.created и квитанция фиксируются вместе
+   в SqlUnitOfWork.__aexit__. Клиент получает 201 и JSON с ID сдачи.
+5. Позже src/tasks.py → publish_batch вызывает src/db/outbox.py → deliver.
+   Обработчик записывает сообщение по ID события в Redis через HSETNX.
+
+### Пирамида тестов
+
+Каждому тесту назначен один маркер pytest. Команды выполняются из course-service.
+
+| Команда | Что проверяет |
+| --- | --- |
+| `uv run --locked python -m pytest -q -m unit` | Правила и проверки с подменёнными зависимостями |
+| `uv run --locked python -m pytest -q -m integration` | Связи компонентов, включая SQLite, Redis и HTTP-клиент |
+| `uv run --locked python -m pytest -q -m system` | Полный сценарий через два HTTP-сервера |
+
+Для подсчёта без запуска выполните `uv run --locked python -m pytest --collect-only -q`.
+Полный сквозной показ в Docker Compose дополнительно выполняется в CI.
+
 ## ЛР8 · запуск и демонстрация
 
 Требуются Docker с Linux-контейнерами, Compose v2+ и uv. Из корня:
