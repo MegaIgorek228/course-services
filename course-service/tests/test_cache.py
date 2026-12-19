@@ -48,9 +48,15 @@ def test_task_policy(monkeypatch):
 
 @pytest.fixture
 def redis_url():
-    if not os.getenv("TEST_REDIS_URL"):
-        pytest.skip("Set TEST_REDIS_URL to an isolated Redis instance")
-    return os.environ["TEST_REDIS_URL"]
+    if url := os.getenv("TEST_REDIS_URL"):
+        yield url
+        return
+    from testcontainers.community.redis import RedisContainer
+
+    with RedisContainer("redis:7-alpine") as container:
+        host = container.get_container_host_ip()
+        port = container.get_exposed_port(6379)
+        yield f"redis://{host}:{port}/0"
 
 
 def test_redis_workflow(redis_url, tmp_path, monkeypatch):

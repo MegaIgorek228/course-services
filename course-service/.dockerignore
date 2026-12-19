@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!log-config.yaml
+!src/
+!src/**/*.py
+!migrations/
+!migrations/**/*.py
+!migrations/script.py.mako
+!examples/
+!examples/storage.py
+**/__pycache__/
+**/.env*
+**/*.db*

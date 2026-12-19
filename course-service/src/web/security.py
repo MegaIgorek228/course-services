@@ -59,11 +59,13 @@ def require(*roles):
             ):
                 raise ValueError
             claims = decode(payload)
-            if not isinstance(claims["exp"], int) or claims["exp"] <= time.time():
+            if type(claims["exp"]) is not int or claims["exp"] <= time.time():
                 raise ValueError
             subject = str(UUID(claims["sub"]))
             role = claims["role"]
-        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            if not isinstance(role, str):
+                raise ValueError
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
             raise Problem(401, "Invalid or expired token") from exc
         if role not in roles:
             raise Problem(403, "Role not allowed")

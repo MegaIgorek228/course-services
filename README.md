@@ -1,6 +1,64 @@
-# Course Service · лабораторные 1–7
+# Course Service · лабораторные 1–8
 
 Сервис курсов, заданий, сдач и оценок. Исходный REST-контракт: [openapi.yaml](course-service/openapi.yaml), живая схема и формы запросов: http://127.0.0.1:8000/docs. Каталоги остальных сервисов не нужны для запуска.
+
+## ЛР8 · запуск и демонстрация
+
+Требуются Docker с Linux-контейнерами, Compose v2+ и uv. Из корня:
+
+```powershell
+cd course-service
+uv sync --locked --python 3.14
+uv run --locked python -m examples.demo
+```
+
+Команда собирает course-service/koleukho:20261219, создаёт временные ключи
+в окружении дочерних процессов, запускает проект courses-lab08, проверяет
+UID 10001, 16 операций, вебхук, кеш и фактическую доставку course.deleted.
+Оставляет стенд на http://127.0.0.1:8000/docs. Повторный запуск меняет ключи
+демонстрационного API. Собственные данные стенда хранятся в именованных томах.
+При занятом порте задайте COURSE_PORT. Для остановки из каталога course-service
+в PowerShell без повторной передачи ключей:
+
+```powershell
+docker ps --filter label=com.docker.compose.project=courses-lab08 -q | ForEach-Object { docker stop $_ }
+```
+
+### Показ на работающем стенде
+
+```powershell
+uv run --locked python -m examples.show
+docker logs --tail 6 courses-lab08-worker-1
+docker ps --filter label=com.docker.compose.project=courses-lab08
+```
+
+Сценарий создаёт отдельный курс, выводит DRAFT MISS → DRAFT HIT →
+PATCH ACTIVE → ACTIVE MISS и удаляет курс. Токен создаётся внутри API.
+В журнале worker через 10 секунд виден результат обработки очереди.
+
+### Реализация и проверки
+
+- src/web/security.py → require проверяет подпись, срок, UUID и роль.
+  tests/test_access.py вызывает зависимость отдельно, включая случаи 401 и 403.
+- tests/test_cache.py → redis_url поднимает временный Redis через Testcontainers,
+  если не задан TEST_REDIS_URL. Для полного прогона нужен Docker.
+- tests/test_live_http.py → exercise вызывается на локальных HTTP-процессах
+  и из examples/demo.py на Compose. examples/storage.py имитирует доступность
+  файла по UUID, фактического скачивания архива нет.
+- Dockerfile разделяет установку зависимостей и запуск. В финальном образе
+  только окружение приложения, код и файлы для запуска и миграций.
+  .dockerignore ограничивает контекст сборки. Значения ключей не встраиваются.
+- docker-compose.yml объединяет пять сервисов в сети backend. Только API
+  публикует порт на loopback. SQLite доступна API и worker через том sqlite.
+  Redis хранит кеш и inbox в БД 0, очередь в БД 1. Beat запускает задачи.
+- .github/workflows/ci.yml запускает проверки в Ubuntu и затем examples.demo
+  со сборкой образа и E2E. При покрытии src ниже 75% проверка завершается ошибкой.
+
+```powershell
+uv run --locked ruff check src tests examples/demo.py examples/storage.py examples/show.py
+uv run --locked mypy src
+uv run --locked python -m pytest -q --cov=src --cov-fail-under=75
+```
 
 ## ЛР7 · Redis и очередь задач
 
@@ -49,7 +107,7 @@ HSETNX с ID события не создаёт дубликат при сбое
 
 ## Что показать на защите
 
-Ветки `lab-01` … `lab-06` содержат последовательные версии. Для показа полной версии достаточно `lab-06`. Команды ниже выполняются из `course-service` и используют временные базы, не затрагивая рабочие данные.
+Ветки `lab-01` … `lab-08` содержат последовательные версии. Для демонстрации первых шести работ достаточно `lab-06`. Команды ниже выполняются из `course-service` и используют временные базы, не затрагивая рабочие данные.
 
 - **3 · API.** `uv run --locked python -m pytest -q tests/test_live_http.py`: два локальных HTTP-сервера, 16 операций из OpenAPI, выдача оценки и получение артефакта после уведомления.
 - **4 · Архитектура.** От маршрута в `src/web/api.py` перейти в `src/core/usecases.py` и порт `UnitOfWork`. Показать, что операция и исходящее событие откатываются вместе: `uv run --locked python -m pytest -q tests/test_storage.py`.

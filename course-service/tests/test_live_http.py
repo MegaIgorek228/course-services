@@ -74,8 +74,9 @@ def test_all_contract_routes_over_http(tmp_path, monkeypatch):
         get_settings.cache_clear()
 
 
-def exercise(client, subject, jwt, signing):
+def exercise(client, subject, jwt, signing, verify_cache=False):
     calls = set()
+    cache = []
     admin, teacher, student = (
         {"Authorization": "Bearer " + token(jwt, subject, role, int(time.time()) + 600)}
         for role in ("admin", "professor", "student")
@@ -90,6 +91,8 @@ def exercise(client, subject, jwt, signing):
         )
         assert res.status_code == status, (method, path, res.text)
         assert res.headers["X-Request-ID"]
+        if verify_cache and method == "get" and path == "/courses/{id}":
+            cache.append(res.headers["X-Cache"])
         calls.add((method, path))
         return res.json() if res.content else None
 
@@ -102,7 +105,12 @@ def exercise(client, subject, jwt, signing):
     )["id"]
     hit("get", "/courses", 200)
     hit("get", "/courses/{id}", 200, id=cid)
+    if verify_cache:
+        hit("get", "/courses/{id}", 200, id=cid)
     hit("patch", "/courses/{id}", 200, teacher, {"status": "ACTIVE"}, id=cid)
+    if verify_cache:
+        assert hit("get", "/courses/{id}", 200, id=cid)["status"] == "ACTIVE"
+        assert cache == ["MISS", "HIT", "MISS"], cache
     data = {
         "title": "Demo",
         "course_id": cid,
@@ -154,3 +162,4 @@ def exercise(client, subject, jwt, signing):
         if v in verbs
     }
     assert len(calls) == 16 and calls == declared
+    return cid

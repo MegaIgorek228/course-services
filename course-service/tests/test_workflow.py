@@ -1,6 +1,7 @@
 import hmac
 import sqlite3
 import time
+from contextlib import closing
 from uuid import uuid4
 
 import pytest
@@ -152,7 +153,7 @@ def test_contract_lifecycle(live):
     ]
     c.app.state.artifacts.verify.assert_awaited_once()
 
-    with sqlite3.connect(file) as db:
+    with closing(sqlite3.connect(file)) as db, db:
         assert (
             db.execute(
                 "SELECT COUNT(*) FROM outbox WHERE event='artifacts.ready'"
@@ -177,7 +178,7 @@ def test_migration_roundtrip(tmp_path, monkeypatch):
     cfg = Config("alembic.ini")
     for revision in ["head", "base", "head"]:
         (command.downgrade if revision == "base" else command.upgrade)(cfg, revision)
-        with sqlite3.connect(file) as db:
+        with closing(sqlite3.connect(file)) as db, db:
             assert bool(
                 db.execute(
                     "SELECT name FROM sqlite_master WHERE name='courses'"
@@ -225,5 +226,5 @@ def test_concurrent_idempotent_creation(live):
         results = list(pool.map(send, range(5)))
     assert all(r.status_code == 201 for r in results)
     assert len({r.json()["id"] for r in results}) == 1
-    with sqlite3.connect(file) as db:
+    with closing(sqlite3.connect(file)) as db, db:
         assert db.execute("SELECT COUNT(*) FROM outbox").fetchone()[0] == 1

@@ -6,14 +6,15 @@ from __future__ import annotations
 
 from datetime import date
 from enum import Enum
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import AnyUrl, AwareDatetime, BaseModel, confloat, conint, constr
+from pydantic import AnyUrl, AwareDatetime, BaseModel, Field
 
 
 class CourseCreate(BaseModel):
-    title: constr(min_length=15, max_length=255)
-    description: constr(min_length=32, max_length=1024) | None = None
+    title: Annotated[str, Field(min_length=15, max_length=255)]
+    description: Annotated[str, Field(min_length=32, max_length=1024)] | None = None
     teacher_id: UUID
 
 
@@ -24,8 +25,8 @@ class Status(Enum):
 
 
 class CourseUpdate(BaseModel):
-    title: constr(min_length=15, max_length=255) | None = None
-    description: constr(min_length=32, max_length=1024) | None = None
+    title: Annotated[str, Field(min_length=15, max_length=255)] | None = None
+    description: Annotated[str, Field(min_length=32, max_length=1024)] | None = None
     status: Status | None = None
 
 
@@ -40,7 +41,7 @@ class AssignmentCreate(BaseModel):
     title: str
     description: str | None = None
     course_id: UUID
-    attempts_limit: conint(ge=3, le=10)
+    attempts_limit: Annotated[int, Field(ge=3, le=10)]
     date_start: date
     date_end: date
     materials_url: AnyUrl | None = None
@@ -49,7 +50,7 @@ class AssignmentCreate(BaseModel):
 class AssignmentUpdate(BaseModel):
     title: str | None = None
     description: str | None = None
-    attempts_limit: conint(ge=3, le=10) | None = None
+    attempts_limit: Annotated[int, Field(ge=3, le=10)] | None = None
     date_start: date | None = None
     date_end: date | None = None
     materials_url: AnyUrl | None = None
@@ -94,13 +95,13 @@ class Status3(Enum):
 class ReviewCreate(BaseModel):
     type: Type
     feedback: str | None = None
-    mark: confloat(ge=0.0, le=10.0)
+    mark: Annotated[float, Field(ge=0.0, le=10.0)]
     status: Status3
 
 
 class ReviewUpdate(BaseModel):
     feedback: str | None = None
-    mark: confloat(ge=0.0, le=10.0) | None = None
+    mark: Annotated[float, Field(ge=0.0, le=10.0)] | None = None
     status: Status3 | None = None
 
 
