@@ -350,3 +350,41 @@ def test_course_and_submission_permissions(live):
         assert c.get(review, headers=stranger).status_code == 403
     assert c.get(review, headers=student).json()["mark"] == 8
     assert c.delete(course, headers=admin).status_code == 204
+
+
+@pytest.mark.integration
+def test_outbox_failure_returns_500_and_rolls_back(live, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from src.core.usecases import Courses
+
+    client, file = live
+    rid = str(uuid4())
+    path = "/api/v1/courses"
+    jwt = token("test-token", uuid4(), "admin", int(time.time()) + 600)
+    headers = {
+        "Authorization": "Bearer " + jwt,
+        "Idempotency-Key": str(uuid4()),
+        "X-Request-ID": rid,
+    }
+    body = {"title": "Python", "description": "D" * 32, "teacher_id": str(uuid4())}
+    failure = AsyncMock(side_effect=RuntimeError("private diagnostic detail"))
+    with monkeypatch.context() as patch:
+        patch.setattr(Courses, "event", failure)
+        response = client.post(path, headers=headers, json=body)
+    failure.assert_awaited_once()
+    assert response.status_code == 500
+    assert response.headers["X-Request-ID"] == rid
+    assert response.json() == {
+        "code": "HTTP_500",
+        "message": "Internal server error",
+        "status": 500,
+        "path": path,
+        "request_id": rid,
+    }
+    with closing(sqlite3.connect(file)) as db:
+        assert db.execute("SELECT COUNT(*) FROM courses").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM receipts").fetchone()[0] == 0
+    assert client.post(path, headers=headers, json=body).status_code == 201
+    spec = client.get("/openapi.json").json()
+    assert "500" in spec["paths"][path]["post"]["responses"]

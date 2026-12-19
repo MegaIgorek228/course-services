@@ -29,6 +29,7 @@ paths:
         - $ref: "#/components/parameters/Offset"
         - $ref: "#/components/parameters/Limit"
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Список курсов
           content:
@@ -51,6 +52,7 @@ paths:
             schema:
               $ref: "#/components/schemas/CourseCreate"
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "201":
           description: Курс создан
           content:
@@ -67,6 +69,7 @@ paths:
       tags: [Courses]
       summary: Получить курс по ID
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Информация о курсе
           content:
@@ -86,6 +89,7 @@ paths:
             schema:
               $ref: "#/components/schemas/CourseUpdate"
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Курс обновлен
           content:
@@ -98,6 +102,7 @@ paths:
       summary: Удалить курс
       description: Доступно только администратору
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "204":
           description: Курс удален
 
@@ -110,6 +115,7 @@ paths:
         - $ref: "#/components/parameters/Offset"
         - $ref: "#/components/parameters/Limit"
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Список заданий
           content:
@@ -129,6 +135,7 @@ paths:
             schema:
               $ref: "#/components/schemas/AssignmentCreate"
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "201":
           description: Задание создано
           content:
@@ -143,6 +150,7 @@ paths:
       tags: [Assignments]
       summary: Получить задание по ID
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Информация о задании
           content:
@@ -160,6 +168,7 @@ paths:
             schema:
               $ref: "#/components/schemas/AssignmentUpdate"
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Задание обновлено
           content:
@@ -171,6 +180,7 @@ paths:
       tags: [Assignments]
       summary: Удалить задание
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "204":
           description: Задание удалено
 
@@ -190,6 +200,7 @@ paths:
             schema:
               $ref: "#/components/schemas/SubmissionCreate"
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "201":
           description: Работа отправлена
           content:
@@ -205,6 +216,7 @@ paths:
       security: [{ bearerAuth: [] }]
       summary: Получить информацию о сдаче
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Данные сдачи
           content:
@@ -221,6 +233,7 @@ paths:
       summary: Получить артефакты сдачи
       description: Доступно назначенному преподавателю
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Список артефактов (ссылки)
           content:
@@ -249,6 +262,7 @@ paths:
             schema:
               $ref: "#/components/schemas/ReviewCreate"
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "201":
           description: Отзыв создан
           content:
@@ -261,6 +275,7 @@ paths:
       summary: Получить отзыв о работе
       description: Доступно автору сдачи и назначенному преподавателю
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Данные отзыва
           content:
@@ -279,6 +294,7 @@ paths:
             schema:
               $ref: "#/components/schemas/ReviewUpdate"
       responses:
+        "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Отзыв обновлен
           content:
@@ -443,6 +459,11 @@ components:
         request_id: { type: string, format: uuid }
 
   responses:
+    InternalError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     Unauthorized:
       description: Ошибка авторизации
       content:

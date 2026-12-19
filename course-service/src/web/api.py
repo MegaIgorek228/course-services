@@ -13,7 +13,10 @@ from src.core.usecases import Courses, view
 from src.db.store import SqlUnitOfWork
 from src.web.security import Actor, require
 
-api = APIRouter(prefix="/api/v1")
+api = APIRouter(
+    prefix="/api/v1",
+    responses={500: {"model": dto.Error, "description": "Internal server error"}},
+)
 Key = Annotated[UUID, Header(alias="Idempotency-Key")]
 Offset = Annotated[int, Query(ge=0)]
 Limit = Annotated[int, Query(ge=1, le=100)]
