@@ -103,7 +103,7 @@ def exercise(client, subject, jwt, signing, verify_cache=False):
         "/courses",
         201,
         admin,
-        {"title": "Course defense demonstration", "teacher_id": subject},
+        {"title": "Python demo", "teacher_id": subject},
     )["id"]
     hit("get", "/courses", 200)
     hit("get", "/courses/{id}", 200, id=cid)

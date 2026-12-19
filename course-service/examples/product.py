@@ -40,7 +40,7 @@ def walkthrough(client):
         "POST",
         "courses",
         {
-            "title": "Программирование на Python",
+            "title": "Основы Python",
             "teacher_id": str(users["professor"]),
         },
         uuid4(),

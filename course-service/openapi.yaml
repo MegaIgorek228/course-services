@@ -319,25 +319,26 @@ components:
       type: object
       required: [title, teacher_id]
       properties:
-        title: { type: string, minLength: 15, maxLength: 255 }
+        title: { type: string, minLength: 1, maxLength: 15 }
         description: { type: string, minLength: 32, maxLength: 1024 }
         teacher_id: { type: string, format: uuid }
     CourseUpdate:
       type: object
       properties:
-        title: { type: string, minLength: 15, maxLength: 255 }
+        title: { type: string, minLength: 1, maxLength: 15 }
         description: { type: string, minLength: 32, maxLength: 1024 }
         status: { type: string, enum: [DRAFT, ACTIVE, CLOSED] }
     Course:
-      allOf:
-        - $ref: "#/components/schemas/CourseCreate"
-        - type: object
-          required: [id, status, created_at, updated_at]
-          properties:
-            id: { type: string, format: uuid }
-            status: { type: string, enum: [DRAFT, ACTIVE, CLOSED] }
-            created_at: { type: string, format: date-time }
-            updated_at: { type: string, format: date-time }
+      type: object
+      required: [id, title, teacher_id, status, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 255 }
+        description: { type: string, minLength: 32, maxLength: 1024 }
+        teacher_id: { type: string, format: uuid }
+        status: { type: string, enum: [DRAFT, ACTIVE, CLOSED] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
 
     AssignmentCreate:
       type: object

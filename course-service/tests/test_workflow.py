@@ -44,7 +44,7 @@ def test_contract_lifecycle(live):
     admin, teacher, student = (
         headers(role) for role in ("admin", "professor", "student")
     )
-    course = {"title": "Introduction to Python", "teacher_id": str(subject)}
+    course = {"title": "Python", "teacher_id": str(subject)}
     assert c.post(p + "courses", json=course).status_code == 401
     assert c.post(p + "courses", headers=student, json=course).status_code == 403
     resp = c.post(p + "courses", headers=admin, json=course)
@@ -55,7 +55,7 @@ def test_contract_lifecycle(live):
         c.post(
             p + "courses",
             headers=admin,
-            json=dict(course, title="Another course title"),
+            json=dict(course, title="Java"),
         ).status_code
         == 409
     )
@@ -223,7 +223,7 @@ def test_concurrent_idempotent_creation(live):
         return c.post(
             "/api/v1/courses",
             headers=hdr,
-            json={"title": "Concurrent Python course", "teacher_id": str(subject)},
+            json={"title": "Concurrency", "teacher_id": str(subject)},
         )
 
     with ThreadPoolExecutor(max_workers=5) as pool:
@@ -232,3 +232,38 @@ def test_concurrent_idempotent_creation(live):
     assert len({r.json()["id"] for r in results}) == 1
     with closing(sqlite3.connect(file)) as db, db:
         assert db.execute("SELECT COUNT(*) FROM outbox").fetchone()[0] == 1
+
+
+@pytest.mark.integration
+def test_course_lengths(live):
+    c, file = live
+    url = "/api/v1/courses"
+    subject = uuid4()
+    auth = {
+        "Authorization": "Bearer "
+        + token("test-token", subject, "admin", int(time.time()) + 600)
+    }
+
+    def create(title, description):
+        return c.post(
+            url,
+            headers={**auth, "Idempotency-Key": str(uuid4())},
+            json={
+                "teacher_id": str(subject),
+                "title": title,
+                "description": description,
+            },
+        )
+
+    assert create("a" * 16, "d" * 32).status_code == 422
+    assert create("Test", "d" * 31).status_code == 422
+    created = create("a" * 15, "d" * 32)
+    assert created.status_code == 201
+    path = url + "/" + created.json()["id"]
+    for change in ({"title": ""}, {"title": "a" * 16}, {"description": "d" * 31}):
+        assert c.patch(path, headers=auth, json=change).status_code == 422
+    assert c.patch(path, headers=auth, json={"title": "Test"}).status_code == 200
+    with closing(sqlite3.connect(file)) as db, db:
+        db.execute("UPDATE courses SET title = ?", ("PythonPythonPython",))
+    assert c.get(path).json()["title"] == "PythonPythonPython"
+    assert c.get(url).status_code == 200

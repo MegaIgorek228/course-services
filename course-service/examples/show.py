@@ -16,7 +16,7 @@ def show():
     jwt = token(os.environ["JWT_SECRET"], subject, "admin", int(time.time()) + 60)
     headers = {"Authorization": f"Bearer {jwt}", "Idempotency-Key": str(uuid4())}
     with httpx.Client(base_url="http://127.0.0.1:8000", trust_env=False) as c:
-        data = {"title": "Cache demonstration", "teacher_id": str(subject)}
+        data = {"title": "Cache demo", "teacher_id": str(subject)}
         created = c.post("/api/v1/courses", headers=headers, json=data)
         created.raise_for_status()
         path = "/api/v1/courses/" + created.json()["id"]
