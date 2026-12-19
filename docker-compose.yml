@@ -64,7 +64,6 @@ services:
       course-service:
         condition: service_healthy
 
-  # Планировщик фоновых задач
   beat:
     image: course-service/koleukho:20261219
     networks: [backend]
