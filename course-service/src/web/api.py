@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from pydantic import BaseModel, HttpUrl
 
 from src.core import contracts as dto
+from src.core.cache import check_rate, invalidate, read_card
 from src.core.ports import Problem
 from src.core.usecases import Courses, view
 from src.db.store import SqlUnitOfWork
@@ -28,6 +29,11 @@ async def cases(request: Request):
         request.app.state.sessions, request.method not in {"GET", "HEAD"}
     ) as uow:
         yield Courses(uow)
+    # The UnitOfWork has committed before eviction.
+    if request.method in {"PATCH", "DELETE"} and request.url.path.startswith(
+        "/api/v1/courses/"
+    ):
+        await invalidate(request.app.state.redis, UUID(request.path_params["id"]))
 
 
 Service = Annotated[Courses, Depends(cases, scope="function")]
@@ -44,8 +50,20 @@ async def course_create(body: dto.CourseCreate, key: Key, actor: Admin, s: Servi
 
 
 @api.get("/courses/{id}", response_model=dto.Course)
-async def course_get(id: UUID, s: Service):
-    return view("course", await s.require("course", id))
+async def course_get(id: UUID, s: Service, request: Request, response: Response):
+    state = request.app.state
+    await check_rate(
+        state.redis,
+        request.client.host if request.client else "unknown",
+        state.settings,
+    )
+
+    async def load():
+        return view("course", await s.require("course", id))
+
+    card, status = await read_card(state.redis, id, state.settings, load)
+    response.headers["X-Cache"] = status
+    return card
 
 
 @api.patch("/courses/{id}", response_model=dto.Course)

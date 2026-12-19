@@ -11,7 +11,7 @@ from src.web.routers import service_router
 
 logger = logging.getLogger(__name__)
 
-with open("log-config.yaml", "r", encoding="utf-8") as f:
+with open("log-config.yaml", encoding="utf-8") as f:
     log_config = yaml.safe_load(f)
     logging.config.dictConfig(log_config)
 

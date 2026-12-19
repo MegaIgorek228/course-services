@@ -22,6 +22,12 @@ class Settings(BaseSettings):
 
     app: AppSettings = Field(default_factory=AppSettings)
     database_url: str = "sqlite+aiosqlite:///./course.db"
+    redis_url: str = ""
+    broker_url: str = "redis://localhost:6379/1"
+    cache_enabled: bool = True
+    cache_ttl: int = Field(default=60, ge=1)
+    rate_limit: int = Field(default=60, ge=0)
+    rate_window: int = Field(default=60, ge=1)
     jwt_secret: str = ""
     webhook_secret: str = ""
     webhook_skew: int = Field(default=300, ge=1)

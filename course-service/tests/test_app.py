@@ -1,5 +1,6 @@
 import pytest
 
+
 @pytest.mark.parametrize(
     "url_path,status,response_json",
     (
